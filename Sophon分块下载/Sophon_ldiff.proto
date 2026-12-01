@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+// sophon_ldiff.v1 —— 跨版本增量更新清单。
+//
+// 消息与字段号来自原神 7.1.0 depot 10017 / 10018 的真实 getPatchBuild 响应，
+// 并已用一份 29 字节子补丁做过端到端 hpatchz 验证（见 README）。
+// 字段名来源分两类：
+//   [权威] = sophon.dll 内嵌符号名 sophon_ldiff.v1.*
+//   [实测] = 二进制未给名字，语义由测量确定，名字是本仓库起的
+// 注意 proto3：值为 0 的字段不上 wire，解析时要按默认值处理（bundle_offset=0 很常见）。
+
+// 顶层：sophon_ldiff.v1.LDiffManifest
+message LDiffManifest {
+    // [实测] 目标版本该 depot 的全部文件（数量与 getPatchBuild 的 stats.file_count 一致）
+    repeated FileData files = 1;                        // [权威] LDiffManifest 里未给出本字段名
+    // [实测] map<基线 tag, 该基线需要删除的文件清单>
+    //        符号 sophon_ldiff.v1.LDiffManifest.DeleteFilesEntry.key 证明这是 map
+    map<string, DeleteFiles> delete_files = 2;
+}
+
+message FileData {
+    string file_name = 1;       // [权威] 目标（新版本）文件相对路径
+    int64 size = 2;             // [实测] 目标文件明文大小
+    string file_hash = 3;       // [权威] 目标文件 MD5，打完补丁后校验它
+    // [实测] map<基线 tag, 补丁信息>；一个文件可同时对多个基线有补丁
+    //        符号 sophon_ldiff.v1.FileData.PatchesEntry.key 证明这是 map
+    map<string, PatchInfo> patches = 4;
+}
+
+message PatchInfo {
+    string id = 1;                        // [权威] 补丁对象 id，形态 <16hex>_<32hex>
+    string tag = 2;                       // [权威] 基线版本号，如 "7.0.0"
+    string build_id = 3;                  // [权威] 基线 build_id（用于拼基线文件的 chunk 前缀）
+    int64 bundle_size = 4;                // [实测] 补丁对象整体长度，已证 == CDN 的 Content-Range total
+    string patches_file_hash = 5;         // [权威] 补丁对象 MD5，等于 id 下划线后半段
+    int64 bundle_offset = 6;              // [实测] 本文件子补丁在补丁对象内的字节偏移（0 时字段缺席）
+    int64 patch_length = 7;               // [实测] 本文件子补丁长度；同包内 sum(此字段)==bundle_size，
+                                          //          且各条目按此字段首尾相接（243/243 个包验证通过）
+    string original_file_name = 8;        // [权威] 基线文件路径（实测与 file_name 相同）
+    int64 original_file_size = 9;         // [实测] 基线文件明文大小
+    string original_file_hash = 10;       // [权威] 基线文件 MD5，本地文件必须匹配才能打补丁
+}
+
+message DeleteFiles {
+    message FileInfo {
+        string name = 1;          // [权威] DeleteFiles.FileInfo.name
+        int64 size = 2;           // [实测]
+        string hash = 3;          // [权威] DeleteFiles.FileInfo.hash
+    }
+    repeated FileInfo files = 1;  // [实测]
+}

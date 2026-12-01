@@ -1,91 +1,95 @@
-"""下载并解析 Sophon manifest（zstd 压缩的 protobuf），导出 chunk_ids.json。
+"""下载并解析 Sophon depot manifest（zstd 压缩的 protobuf），生成下载计划。
 
 用法:
-    python Manifest.py <manifest_url>
+    python Manifest.py <manifest_url> [--out plan.json] [--chunk-prefix ...] [--url-suffix ...]
 
 manifest_url = manifest_download.url_prefix + "/" + manifest.id
+chunk 前缀默认按观测到的 CDN 规则从 manifest_url 推导（/manifests/ -> /chunks/），
+可用 --chunk-prefix 覆盖；加密 depot 需另外带上 password 时请用 --chunk-prefix 显式指定。
+
+生成的 plan.json 结构（相对旧版 chunk_ids.json 是破坏性变更）:
+    {"meta": {...},
+     "files":  [{file,is_folder,size,md5,chunks:[{chunk_id,offset}]}],
+     "chunks": [{chunk_id,compressed_size,compressed_md5,uncompressed_size,uncompressed_md5}]}
+files 里只放引用（id+offset），块的大小和两个 md5 只存一份在 chunks，避免同一份数据写两遍。
 """
 import argparse
 import json
+import os
+import sys
 
 import requests
-import zstandard as zstd
-from google.protobuf import message
 
-# 需要先从 Sophon.proto 生成 Python protobuf 文件: protoc --python_out=. Sophon.proto
-import Sophon_pb2
+import sophon_core
+from sophon_core import stream_decompress
 
-
-def zstd_get(url, retries=3):
-    """下载并解压 Zstd 压缩的数据"""
-    for attempt in range(1, retries + 1):
-        try:
-            response = requests.get(url, timeout=30)
-            response.raise_for_status()
-            return zstd.ZstdDecompressor().decompress(response.content)
-        except Exception as e:
-            print(f"下载失败 (尝试 {attempt}/{retries}): {e}")
-    return None
+try:
+    import Sophon_pb2
+except ImportError:
+    sys.exit("缺少 Sophon_pb2.py，先执行: protoc --python_out=. Sophon.proto")
 
 
-def download_and_parse_manifest(manifest_url):
-    """下载并解析 manifest 文件"""
-    manifest_data = zstd_get(manifest_url)
-    if not manifest_data:
-        print("下载 manifest 失败")
-        return None
+def build(manifest_url, out_path, chunk_prefix=None, url_suffix=""):
+    session = sophon_core.make_session(1)
+    r = session.get(manifest_url, timeout=60)
+    r.raise_for_status()
+    raw = stream_decompress(r.content)
+    print(f"manifest 压缩 {len(r.content):,} B -> 解压 {len(raw):,} B")
 
-    manifest = Sophon_pb2.SophonChunkManifest()
-    try:
-        manifest.ParseFromString(manifest_data)
-        return manifest
-    except message.DecodeError as e:
-        print(f"解析 manifest 失败: {e}")
-        return None
+    mf = Sophon_pb2.SophonChunkManifest()
+    mf.ParseFromString(raw)
 
-
-def export_all_chunk_ids(manifest):
-    """从 manifest 中提取所有 chunk 信息（附带文件级大小与 MD5，供下载后校验）"""
-    def to_hex_str(val):
-        return val.hex() if isinstance(val, bytes) else str(val)
-
-    all_chunks = []
-    for file in manifest.chunks:
-        for chunk in file.chunks:
-            all_chunks.append({
-                'file': file.file,
-                'file_size': file.size,
-                'file_md5': file.md5,
-                'chunk_id': chunk.id,
-                'offset': chunk.offset,
-                'compressed_size': chunk.compressed_size,
-                'uncompressed_size': chunk.uncompressed_size,
-                'compressed_md5': to_hex_str(chunk.compressed_md5),
-                'uncompressed_md5': to_hex_str(chunk.uncompressed_md5),
+    files = []
+    unique = {}
+    refs = 0
+    for f in mf.chunks:
+        entries = []
+        for c in f.chunks:
+            refs += 1
+            entries.append({"chunk_id": c.id, "offset": c.offset})
+            unique.setdefault(c.id, {
+                "chunk_id": c.id,
+                "compressed_size": c.compressed_size,
+                "compressed_md5": c.compressed_md5,
+                "uncompressed_size": c.uncompressed_size,
+                "uncompressed_md5": c.uncompressed_md5,
             })
-    return all_chunks
+        files.append({"file": f.file, "is_folder": f.is_folder, "size": f.size,
+                      "md5": f.md5, "chunks": entries})
+
+    derived = chunk_prefix or manifest_url.rsplit("/", 1)[0].replace("/manifests/", "/chunks/")
+    if not chunk_prefix:
+        print(f"自动推导 chunk 前缀: {derived}")
+
+    total_comp = sum(c["compressed_size"] for c in unique.values())
+    print(f"文件 {len(files)} 个 / chunk 引用 {refs} 个 / 去重后唯一块 {len(unique)} 个"
+          f"（省下 {refs - len(unique)} 次传输）")
+    print(f"计划传输量（唯一块压缩和）: {total_comp:,} B")
+
+    plan = {
+        "meta": {
+            "manifest_url": manifest_url,
+            "chunk_prefix": derived,
+            "url_suffix": url_suffix,
+            "manifest_md5": sophon_core.md5_hex(raw),
+            "file_count": len(files),
+            "chunk_refs": refs,
+            "unique_chunks": len(unique),
+            "planned_bytes": total_comp,
+        },
+        "files": files,
+        "chunks": list(unique.values()),
+    }
+    with open(out_path, "w", encoding="utf-8") as fp:
+        json.dump(plan, fp, ensure_ascii=False, separators=(",", ":"))
+    print(f"已写出 {out_path} ({os.path.getsize(out_path):,} B)")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="下载并解析 Sophon manifest，导出 chunk_ids.json")
-    parser.add_argument("manifest_url", help="manifest 下载地址: manifest_download.url_prefix + / + manifest.id")
-    args = parser.parse_args()
-
-    manifest = download_and_parse_manifest(args.manifest_url)
-    if not manifest:
-        raise SystemExit(1)
-
-    chunks = export_all_chunk_ids(manifest)
-    print(f"总共 {len(chunks)} 个 chunk")
-
-    for i, chunk in enumerate(chunks[:5]):
-        print(f"\nChunk {i + 1}:")
-        print(f"  文件: {chunk['file']}")
-        print(f"  Chunk ID: {chunk['chunk_id']}")
-        print(f"  偏移量: {chunk['offset']}")
-        print(f"  压缩大小: {chunk['compressed_size']}")
-        print(f"  解压大小: {chunk['uncompressed_size']}")
-
-    with open('chunk_ids.json', 'w', encoding='utf-8') as f:
-        json.dump(chunks, f, indent=2, ensure_ascii=False)
-    print("\n所有 chunk 信息已保存到 chunk_ids.json")
+    ap = argparse.ArgumentParser(description="下载并解析 Sophon depot manifest")
+    ap.add_argument("manifest_url")
+    ap.add_argument("--out", default="plan.json")
+    ap.add_argument("--chunk-prefix", default=None)
+    ap.add_argument("--url-suffix", default="")
+    a = ap.parse_args()
+    build(a.manifest_url, a.out, a.chunk_prefix, a.url_suffix)

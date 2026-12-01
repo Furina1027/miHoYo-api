@@ -1,95 +1,66 @@
-"""按 chunk_ids.json 下载全部 chunks，仅保存 chunk 文件（不组装）。
+"""只下载 chunks 到缓存目录（去重、不组装文件）。
 
 用法:
-    python chunkdownloaded2.py <chunk_ids.json> <chunk_prefix> [output_dir] [max_workers]
+    python chunkdownloaded2.py <plan.json> [cache_dir] [max_workers]
+        [--only 子串] [--max-bytes B] [--chunk-prefix ...]
 
-chunk_prefix = chunk_download.url_prefix
+plan.json 的 chunks 段已经是去重后的唯一块清单，所以这里不会出现同一块重复下载。
+--only 只挑路径含该子串的文件所引用的块。
 """
 import argparse
-import hashlib
-import io
 import json
 import os
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-import requests
-import zstandard as zstd
+from sophon_core import get_chunk, make_session, safe_join
 
 
-def zstd_get(url):
-    """下载并解压 Zstd 压缩的数据（chunk 为无内容大小头的 zstd 流，需用流式解压）"""
-    for attempt in range(3):
-        try:
-            response = requests.get(url, timeout=30)
-            response.raise_for_status()
-            with zstd.ZstdDecompressor().stream_reader(io.BytesIO(response.content)) as reader:
-                return reader.read()
-        except Exception as e:
-            if attempt == 2:
-                print(f"❌ 最终失败: {url} | 错误: {e}")
-                return None
-    return None
+def main():
+    ap = argparse.ArgumentParser(description="下载 Sophon chunks 到缓存目录")
+    ap.add_argument("plan")
+    ap.add_argument("cache_dir", nargs="?", default="chunks")
+    ap.add_argument("max_workers", nargs="?", type=int, default=10)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--max-bytes", type=int, default=0)
+    ap.add_argument("--chunk-prefix", default="")
+    args = ap.parse_args()
 
+    with open(args.plan, "r", encoding="utf-8") as fp:
+        plan = json.load(fp)
+    if "chunks" not in plan:
+        sys.exit("plan.json 格式不对，请用新版 Manifest.py 重新生成")
 
-def download_single_chunk(chunk_prefix, chunk_info, output_dir):
-    """下载单个 chunk，校验 MD5 后保存为以 chunk_id 命名的文件"""
-    chunk_url = f"{chunk_prefix}/{chunk_info['chunk_id']}"
-    chunk_data = zstd_get(chunk_url)
-    if chunk_data is None:
-        return False
+    prefix = args.chunk_prefix or plan["meta"]["chunk_prefix"]
+    suffix = plan["meta"].get("url_suffix", "")
 
-    expected_md5 = (chunk_info.get('uncompressed_md5') or '').lower()
-    if expected_md5 and hashlib.md5(chunk_data).hexdigest() != expected_md5:
-        print(f"❌ MD5 校验失败: {chunk_info['chunk_id']}")
-        return False
+    if args.only:
+        keep = {c["chunk_id"] for f in plan["files"] if args.only in f["file"] for c in f["chunks"]}
+        todo = [c for c in plan["chunks"] if c["chunk_id"] in keep]
+    else:
+        todo = plan["chunks"]
 
-    output_path = os.path.join(output_dir, chunk_info['chunk_id'])
-    with open(output_path, 'wb') as f:
-        f.write(chunk_data)
-    return True
+    todo = [c for c in todo if not os.path.exists(safe_join(args.cache_dir, c["chunk_id"]))]
+    planned = sum(c["compressed_size"] for c in todo)
+    print(f"唯一块 {len(todo)} 个，计划传输 {planned:,} B")
+    if args.max_bytes and planned > args.max_bytes:
+        sys.exit(f"计划传输 {planned:,} B 超过预算 {args.max_bytes:,} B，中止")
 
+    os.makedirs(args.cache_dir, exist_ok=True)
+    session = make_session(args.max_workers)
+    ok = fail = 0
+    with ThreadPoolExecutor(max_workers=args.max_workers) as ex:
+        futs = [ex.submit(get_chunk, session, args.cache_dir, prefix, c, suffix) for c in todo]
+        for i, fut in enumerate(as_completed(futs), 1):
+            good, _ = fut.result()
+            ok += good
+            fail += (not good)
+            if i % 200 == 0 or i == len(futs):
+                print(f"进度 [{i}/{len(futs)}] 成功 {ok} 失败 {fail}")
 
-def download_all_chunks(chunk_ids_file, chunk_prefix, output_dir, max_workers):
-    with open(chunk_ids_file, 'r', encoding='utf-8') as f:
-        all_chunks = json.load(f)
-
-    print(f"总共需要下载 {len(all_chunks)} 个 chunk")
-    os.makedirs(output_dir, exist_ok=True)
-
-    success_count = 0
-    failed_count = 0
-    total = len(all_chunks)
-
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = {
-            executor.submit(download_single_chunk, chunk_prefix, chunk, output_dir): chunk
-            for chunk in all_chunks
-        }
-
-        for i, future in enumerate(as_completed(futures), 1):
-            try:
-                if future.result():
-                    success_count += 1
-                else:
-                    failed_count += 1
-            except Exception as e:
-                failed_count += 1
-                print(f"❌ 下载异常: {futures[future]['chunk_id']} - {e}")
-            if i % 200 == 0 or i == total:
-                print(f"进度 [{i}/{total}] 成功 {success_count} 失败 {failed_count}")
-
-    print(f"\n下载完成:")
-    print(f"  成功: {success_count} chunks")
-    print(f"  失败: {failed_count} chunks")
-    print(f"  保存位置: {output_dir}")
+    print(f"\n完成: 成功 {ok} / 失败 {fail}，缓存在 {args.cache_dir}")
+    sys.exit(1 if fail else 0)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="下载 Sophon chunks，仅保存 chunk 文件（不组装）")
-    parser.add_argument("chunk_ids_file", help="Manifest.py 生成的 chunk_ids.json")
-    parser.add_argument("chunk_prefix", help="chunk 下载地址前缀: chunk_download.url_prefix")
-    parser.add_argument("output_dir", nargs="?", default="chunks", help="输出目录 (默认 chunks)")
-    parser.add_argument("max_workers", nargs="?", type=int, default=10, help="并发线程数 (默认 10)")
-    args = parser.parse_args()
-
-    download_all_chunks(args.chunk_ids_file, args.chunk_prefix, args.output_dir, args.max_workers)
+    main()

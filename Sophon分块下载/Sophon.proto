@@ -1,23 +1,35 @@
-syntax = "proto3";  
-  
-message SophonChunkManifest {  
-    repeated SophonChunkFile chunks = 1;  
-}  
-  
-message SophonChunkFile {  
-    string file = 1;  
-    repeated SophonChunk chunks = 2;  
-    bool is_folder = 3;  
-    int64 size = 4;  
-    string md5 = 5;  
-}  
-  
-message SophonChunk {  
-    string id = 1;  
-    string uncompressed_md5 = 2;  
-    int64 offset = 3;  
-    int64 compressed_size = 4;  
-    int64 uncompressed_size = 5;  
-    int64 unknown = 6;  
-    string compressed_md5 = 7;  
+syntax = "proto3";
+
+// 字段号与语义均已用原神 7.1.0 depot 10017 真实下载验证；
+// 标注 [权威] 的字段名来自 sophon.dll 内嵌的符号名 sophon_chunk.v1.*，
+// 标注 [推断] 的字段名是本仓库起的名字，二进制里没有对应字符串。
+// 语义虽已验证，改名不影响 wire 兼容。
+//
+// 注意 proto3 默认值不上 wire：offset=0 / is_folder=false / unknown=0 时字段直接缺席。
+// unknown 有约半数取值 >= 2^63，按 int64 读会得到负数，与 uint64 解读差一个符号。
+
+message SophonChunkManifest {
+    repeated SophonChunkFile chunks = 1;
 }
+
+message SophonChunkFile {
+    string file = 1;                    // [权威] sophon_chunk.v1.FileData.file_name
+    repeated SophonChunk chunks = 2;    // [推断]
+    bool is_folder = 3;                 // [推断] 实测样本中全部缺席（均为普通文件）
+    int64 size = 4;                     // [推断] 语义已证：sum(chunk.uncompressed_size) == size
+    string md5 = 5;                     // [权威] sophon_chunk.v1.FileData.file_hash，已证为整文件 MD5
+}
+
+message SophonChunk {
+    string id = 1;                      // [权威] sophon_chunk.v1.ChunkData.id，形态 <16hex>_<32hex>
+    string uncompressed_md5 = 2;        // [权威] sophon_chunk.v1.ChunkData.checksum，等于 id 的后半段
+    int64 offset = 3;                   // [推断] 文件内明文偏移，同文件内首尾相接
+    int64 compressed_size = 4;          // [推断] 等于 CDN 响应的 Content-Length
+    int64 uncompressed_size = 5;        // [推断] zstd 解压后长度
+    int64 unknown = 6;                  // 语义未知，疑似 64 位哈希；约 0.7% 的块缺席
+    string compressed_md5 = 7;          // [推断] 压缩态 MD5，用于校验传输
+}
+
+// 跨版本增量补丁用另一套 schema（sophon_ldiff.v1.*），字段号未能从二进制取得，
+// 消息层级与字段名见 README「四、跨版本增量更新（LDiff）」。这里不写死字段号，
+// 以免被当成可直接解析的定义误用。
