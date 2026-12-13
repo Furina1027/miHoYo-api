@@ -1,3 +1,4 @@
 requests
 zstandard
+# protobuf 运行时大版本需与生成 Sophon_pb2.py / Sophon_ldiff_pb2.py 的 protoc 一致
 protobuf

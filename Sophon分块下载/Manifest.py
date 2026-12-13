@@ -1,9 +1,11 @@
 """下载并解析 Sophon depot manifest（zstd 压缩的 protobuf），生成下载计划。
 
 用法:
-    python Manifest.py <manifest_url> [--out plan.json] [--chunk-prefix ...] [--url-suffix ...]
+    python Manifest.py <manifest_url> [--out plan.json] [--chunk-prefix ...]
+                       [--url-suffix ...] [--manifest-md5 ...]
 
 manifest_url = manifest_download.url_prefix + "/" + manifest.id
+--manifest-md5 可传入 getBuild 返回的 manifest.checksum，用于校验清单本身是否完整。
 chunk 前缀默认按观测到的 CDN 规则从 manifest_url 推导（/manifests/ -> /chunks/），
 可用 --chunk-prefix 覆盖；加密 depot 需另外带上 password 时请用 --chunk-prefix 显式指定。
 
@@ -29,12 +31,18 @@ except ImportError:
     sys.exit("缺少 Sophon_pb2.py，先执行: protoc --python_out=. Sophon.proto")
 
 
-def build(manifest_url, out_path, chunk_prefix=None, url_suffix=""):
+def build(manifest_url, out_path, chunk_prefix=None, url_suffix="", expected_md5=None):
     session = sophon_core.make_session(1)
     r = session.get(manifest_url, timeout=60)
     r.raise_for_status()
     raw = stream_decompress(r.content)
     print(f"manifest 压缩 {len(r.content):,} B -> 解压 {len(raw):,} B")
+
+    raw_md5 = sophon_core.md5_hex(raw)
+    if expected_md5 and raw_md5.lower() != expected_md5.lower():
+        sys.exit(f"manifest MD5 不符: 得到 {raw_md5}, 期望 {expected_md5}")
+    elif expected_md5:
+        print(f"manifest MD5 校验通过: {raw_md5}")
 
     mf = Sophon_pb2.SophonChunkManifest()
     mf.ParseFromString(raw)
@@ -71,7 +79,7 @@ def build(manifest_url, out_path, chunk_prefix=None, url_suffix=""):
             "manifest_url": manifest_url,
             "chunk_prefix": derived,
             "url_suffix": url_suffix,
-            "manifest_md5": sophon_core.md5_hex(raw),
+            "manifest_md5": raw_md5,
             "file_count": len(files),
             "chunk_refs": refs,
             "unique_chunks": len(unique),
@@ -91,5 +99,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="plan.json")
     ap.add_argument("--chunk-prefix", default=None)
     ap.add_argument("--url-suffix", default="")
+    ap.add_argument("--manifest-md5", default=None,
+                    help="期望的 manifest MD5（getBuild 返回的 manifest.checksum），用于校验清单完整性")
     a = ap.parse_args()
-    build(a.manifest_url, a.out, a.chunk_prefix, a.url_suffix)
+    build(a.manifest_url, a.out, a.chunk_prefix, a.url_suffix, a.manifest_md5)

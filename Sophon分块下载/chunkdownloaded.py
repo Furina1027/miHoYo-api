@@ -75,6 +75,8 @@ def assemble(target, file_info):
                     fp.write(block)
     if file_info.get("md5") and md5_of_file(part) != file_info["md5"].lower():
         print(f"  ❌ 整体 md5 不符: {file_info['file']}")
+        if os.path.exists(part):
+            os.remove(part)
         return False
     os.replace(part, target)
     print(f"  ✓ {file_info['file']}  {file_info['size']:,} B  ({len(file_info['chunks'])} 块)")

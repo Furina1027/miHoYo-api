@@ -25,6 +25,8 @@ def md5_hex(data):
 
 
 def make_session(max_workers):
+    # 注意：requests.Session 不保证线程安全。这里按「只发 GET + 连接池」的常见用法
+    # 在线程间共享；若出现异常，可改为每个工作线程各建一个 Session。
     s = requests.Session()
     # 连接池按并发数开，否则每个请求重做 TLS 握手
     adapter = HTTPAdapter(pool_connections=max_workers, pool_maxsize=max_workers)
@@ -71,6 +73,13 @@ def stream_decompress(blob):
 def fetch_into(session, url, part_path, expected_bytes, expected_md5, retries=4):
     """下载到 part_path，支持用 Range 接着已经下好的部分继续。"""
     have = os.path.getsize(part_path) if os.path.exists(part_path) else 0
+    # 上次留下的 .part 可能已经完整（甚至超长），先处理掉，避免 Range 越界收到 416
+    if have and expected_bytes and have >= expected_bytes:
+        if have == expected_bytes and (not expected_md5 or md5_of_file(part_path) == expected_md5):
+            return True
+        _quiet_remove(part_path)
+        have = 0
+
     for attempt in range(1, retries + 1):
         headers = {"Range": f"bytes={have}-"} if have else {}
         try:
@@ -93,14 +102,17 @@ def fetch_into(session, url, part_path, expected_bytes, expected_md5, retries=4)
             if attempt == retries:
                 print(f"  ❌ 长度不符: 得到 {have}, 期望 {expected_bytes}")
                 return False
+            # 长度不对说明续传起点不可信，丢掉重下
+            _quiet_remove(part_path)
+            have = 0
             continue
-        if md5_of_file(part_path) != expected_md5:
+        if expected_md5 and md5_of_file(part_path) != expected_md5:
             if attempt == retries:
                 print(f"  ❌ compressed_md5 不符，判定传输或CDN数据损坏")
-                os.remove(part_path)
+                _quiet_remove(part_path)
                 return False
+            _quiet_remove(part_path)
             have = 0
-            os.remove(part_path)
             continue
         return True
     return False

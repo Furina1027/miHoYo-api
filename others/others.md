@@ -17,7 +17,7 @@ x-rpc-act_id: {活动ID}
 
 | 字段 | 类型 | 内容 | 备注 |
 |------|------|------|------|
-| version | str | d91cb1 | 固定值 |
+| version | str | 版本标识 | 固定值 d91cb1 |
 | time | num | 时间戳 | 秒级Unix时间戳，当前时间 |
 
 **JSON返回：**
@@ -43,7 +43,7 @@ x-rpc-act_id: {活动ID}
 | title | str | 奖励描述 | HTML格式的奖励内容描述 |
 | code | str | 兑换码 | 可在游戏中使用的兑换码 |
 | img | str | 奖励图片URL | 奖励图标URL |
-| to_get_time | num | 可使用时间 | Unix时间戳，表示该兑换码的可使用时间 |
+| to_get_time | str | 可使用时间 | 字符串形式的 Unix 时间戳，表示该兑换码的可使用时间 |
 
 <details>
 <summary>查看示例</summary>

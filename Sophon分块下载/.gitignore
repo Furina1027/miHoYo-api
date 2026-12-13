@@ -1,6 +1,8 @@
 # protoc 生成物
 Sophon_pb2.py
 Sophon_pb2*.pyi
+Sophon_ldiff_pb2.py
+Sophon_ldiff_pb2*.pyi
 
 # 脚本运行产物
 chunk_ids.json

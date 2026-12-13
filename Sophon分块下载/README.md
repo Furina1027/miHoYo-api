@@ -9,7 +9,7 @@
 ```bash
 pip install -r requirements.txt          # requests / zstandard / protobuf
 protoc --python_out=. Sophon.proto       # 全量 chunk 清单
-protoc --python_out=. Sophon_ldiff.proto # 增量补丁清单（两个都在 .gitignore 之外，需自行生成）
+protoc --python_out=. Sophon_ldiff.proto # 增量补丁清单（两个生成物都被 .gitignore 忽略，需自行生成）
 ```
 
 要求 Python 3.10+、protoc 与 protobuf 运行时大版本匹配。Microsoft Store 装的 Python 可能受限，建议用官方安装包。

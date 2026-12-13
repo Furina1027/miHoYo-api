@@ -562,8 +562,15 @@ https://sg-beta-api.hoyoverse.com/downloader/sophon_chunk/api/getBuild
 **请求方式：** POST
 
 **API端点：**
+
+**国服：**
 ```
 https://downloader-api.mihoyo.com/downloader/sophon_chunk/api/getPatchBuild
+```
+
+**国际服：**
+```
+https://sg-downloader-api.hoyoverse.com/downloader/sophon_chunk/api/getPatchBuild
 ```
 
 **参数：**
