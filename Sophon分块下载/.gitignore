@@ -8,4 +8,5 @@ Sophon_ldiff_pb2*.pyi
 chunk_ids.json
 downloaded_files/
 chunks/
+update_out/
 __pycache__/

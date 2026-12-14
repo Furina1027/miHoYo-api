@@ -9,6 +9,7 @@
 | `Manifest.py` | 下载并解析 depot manifest，生成 `plan.json` |
 | `chunkdownloaded.py` | 按计划下载 chunk 并组装文件 |
 | `chunkdownloaded2.py` | 只下载 chunk，不组装 |
+| `update.py` | 应用 LDiff 增量补丁，导出变更集 |
 | `sophon_core.py` | 共用逻辑：会话、路径消毒、chunk 校验与缓存 |
 | `Sophon.proto` | depot manifest 定义 |
 | `Sophon_ldiff.proto` | 增量补丁清单定义 |
@@ -181,6 +182,38 @@ FileInfo { string name = 1; int64 size = 2; string hash = 3; }
 - 基线文件重新下载时，chunk 前缀用基线版本 `getBuild` 的 `chunk_download.url_prefix`，不要用 `PatchInfo.build_id`
 - `stats` 以基线 tag 为键；为空 `{}` 表示该分块仅全新安装需要
 
+## 4. 应用增量补丁
+
+`update.py` 按上面的流程生成本地版本的变更集（只读游戏目录）：
+
+```bash
+python update.py --game-dir "<游戏目录>" --server bilibili \
+    [--out update_out] [--include game] [--only 子串] [--limit N] \
+    [--local-version 7.2.0] [--tag 7.3.0] [--ldiff-dir DIR] [--no-ldiff] \
+    [--hpatchz path] [--workers 8] [--dry-run]
+```
+
+- `--server`：`official` / `bilibili` / `global`，也可用 `--launcher-id`、`--game-id` 覆盖
+- 本地版本读 `<游戏目录>/config.ini` 最后一段 `game_version`，可用 `--local-version` 覆盖
+- 目标版本默认取 `pre_download`，`--tag` 可指向历史版本
+- 补丁切片优先读 `<游戏目录>/ldiff/<PatchInfo.id>`，缺失或不完整时改用 CDN Range；`--no-ldiff` 强制走 CDN
+- `--hpatchz` 指定 HDiffPatch 的 `hpatchz.exe`（不在 PATH 时必须给）
+- `--dry-run` 只列计划，不写文件
+
+产物：
+
+```
+update_out/
+├── files/            修改 + 新增后的完整文件（保持游戏内相对路径）
+├── delete_files.json 目标版本要删除的文件
+└── manifest.json     逐文件明细与执行结果
+```
+
+`files/` 是变更集，不是完整客户端：未变文件不复制。还原方式二选一：
+
+- **副本还原（推荐）**：把游戏目录复制到别处，用 `files/` 按相同相对路径覆盖副本，按 `delete_files.json` 删除文件，最后把副本 `config.ini` 的 `game_version` 改成目标版本。
+- **原地升级**：先备份游戏目录，再用 `files/` 覆盖游戏目录，按 `delete_files.json` 删除，最后改 `config.ini` 的 `game_version`。补丁清单不包含 `config.ini`，不改版本号启动器会认为版本不符。
+
 ## 常见问题
 
 - 大小、数量类 JSON 字段是字符串；`encryption` / `compression` 是数字
@@ -194,7 +227,6 @@ FileInfo { string name = 1; int64 size = 2; string hash = 3; }
 
 ## 已知限制
 
-- `update` 子命令未实现：读 `LDiffManifest` → 校验基线 → Range 切子补丁 → 打补丁 → 校验新 hash
 - 加密 depot（`encryption=1`）的 `password` 解密算法未知
 - `SophonChunk` 6 号字段 `unknown` 语义未知
 
