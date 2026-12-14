@@ -1,6 +1,6 @@
 """Sophon 分块下载的共用部分：会话、路径消毒、带校验的 chunk 获取与缓存。
 
-要点（都是实测确认的）:
+要点:
   - chunk URL = chunk_download.url_prefix + "/" + chunk_id + url_suffix
   - CDN 返回 Accept-Ranges: bytes，闭区间与开区间 Range 都是 206
   - 响应体是 zstd 帧，帧头没有内容大小，必须流式解压

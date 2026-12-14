@@ -96,6 +96,7 @@ https://sg-hyp-api-beta.hoyoverse.com/hyp/hyp-connect/api/getGameBranches
 | game | obj | 游戏基本信息 | 包含游戏ID和biz标识 |
 | main | obj | 主分支信息 | 包含版本、包信息等 |
 | pre_download | obj/null | 预下载分支信息 | 如无预下载版本则为null |
+| enable_base_pkg_predownload | bool | 是否启用基础包预下载 | |
 
 `game_branches`数组→对象→`game`对象：
 
@@ -111,7 +112,7 @@ https://sg-hyp-api-beta.hoyoverse.com/hyp/hyp-connect/api/getGameBranches
 | package_id | str | 包ID |  |
 | branch | str | 分支名称 |  |
 | password | str | 密码 | 用于下载验证 |
-| tag | str | 当前版本标签 | 如"7.0.0" |
+| tag | str | 当前版本标签 | 如"7.2.0" |
 | diff_tags | arr | 差异更新版本标签 | 可用于增量更新 |
 | categories | arr | 分类信息数组 | 包含游戏分类标签 |
 | required_client_version | str | 客户端最低版本要求 | 可为空 |
@@ -155,10 +156,10 @@ https://sg-hyp-api-beta.hoyoverse.com/hyp/hyp-connect/api/getGameBranches
           "package_id": "8xfMve0uwQ",
           "branch": "main",
           "password": "CW8GbLNU8f",
-          "tag": "7.0.0",
+          "tag": "7.2.0",
           "diff_tags": [
-            "6.7.0",
-            "6.6.0"
+            "7.1.0",
+            "7.0.0"
           ],
           "categories": [
             {
@@ -176,11 +177,36 @@ https://sg-hyp-api-beta.hoyoverse.com/hyp/hyp-connect/api/getGameBranches
               "scenarios": [
                 "CATEGORY_SCENARIO_FULL"
               ]
+            },
+            {
+              "category_id": "10019",
+              "matching_field": "en-us",
+              "type": "CATEGORY_TYPE_AUDIO",
+              "scenarios": [
+                "CATEGORY_SCENARIO_FULL"
+              ]
+            },
+            {
+              "category_id": "10021",
+              "matching_field": "ja-jp",
+              "type": "CATEGORY_TYPE_AUDIO",
+              "scenarios": [
+                "CATEGORY_SCENARIO_FULL"
+              ]
+            },
+            {
+              "category_id": "10020",
+              "matching_field": "ko-kr",
+              "type": "CATEGORY_TYPE_AUDIO",
+              "scenarios": [
+                "CATEGORY_SCENARIO_FULL"
+              ]
             }
           ],
           "required_client_version": ""
         },
-        "pre_download": null
+        "pre_download": null,
+        "enable_base_pkg_predownload": false
       }
     ]
   }
@@ -257,6 +283,7 @@ https://sg-hyp-api-beta.hoyoverse.com/hyp/hyp-connect/api/getGamePackages
 |------|------|------|------|
 | major | obj | 主要版本信息 | 包含最新版本的完整包 |
 | patches | arr | 补丁信息数组 | 包含从旧版本升级的补丁包 |
+| required_client_version | str | 客户端最低版本要求 | 可为空（原神为空串，绝区零如 1.16.1.364） |
 
 `main`对象→`major`对象：
 
@@ -325,54 +352,97 @@ https://sg-hyp-api-beta.hoyoverse.com/hyp/hyp-connect/api/getGamePackages
         },
         "main": {
           "major": {
-            "version": "2.2.0",
+            "version": "3.2.0",
             "game_pkgs": [
               {
-                "url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20250812112735_F9w8fDSRV9mlRWTN/VolumeZip/juequling_2.2.0_AS.zip.001",
-                "md5": "9F61BBC0EEF73D854AC0C459D58157EC",
-                "size": "6647971840",
-                "decompressed_size": "14625538049"
+                "url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20260822101115_aoL548kCAqyTM11P/VolumeZip/juequling_3.2.0_AS.zip.001",
+                "md5": "498BC22D4FB95B5442BF0DACCBE1AA45",
+                "size": "7996440576",
+                "decompressed_size": "17592169268"
               }
             ],
             "audio_pkgs": [
               {
                 "language": "zh-cn",
-                "url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20250812112735_F9w8fDSRV9mlRWTN/audio_zip_Cn.zip",
-                "md5": "481924e98e52e07d147ad6d16823bcd3",
-                "size": "2256858880",
-                "decompressed_size": "4965089536"
+                "url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20260822101115_aoL548kCAqyTM11P/audio_zip_Cn.zip",
+                "md5": "42e29491727dbef30811c5b89bb2eb52",
+                "size": "4218427657",
+                "decompressed_size": "9280540846"
               }
             ],
-            "res_list_url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20250812112735_F9w8fDSRV9mlRWTN/SplitAudioZip"
+            "res_list_url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20260822101115_aoL548kCAqyTM11P/SplitAudioZip"
           },
           "patches": [
             {
-              "version": "2.1.0",
+              "version": "3.1.0",
               "game_pkgs": [
                 {
-                  "url": "https://autopatchcn.juequling.com/pclauncher/nap_cn/game_2.1.0_2.2.0_hdiff_xARmtyURqIWoaeBq.zip",
-                  "md5": "1452a6440cea7cf198da32d88fbed49b",
-                  "size": "6634745090",
-                  "decompressed_size": "13942289326"
+                  "url": "https://autopatchcn.juequling.com/pclauncher/nap_cn/game_3.1.0_3.2.0_hdiff_edLRsyalSKWPDUOn.zip",
+                  "md5": "9467c43b1191c77afdd2d71fc63dad01",
+                  "size": "7181995909",
+                  "decompressed_size": "15184406317"
                 }
               ],
               "audio_pkgs": [
                 {
                   "language": "zh-cn",
-                  "url": "https://autopatchcn.juequling.com/pclauncher/nap_cn/audio_zh-cn_2.1.0_2.2.0_hdiff_iMQhEGgLdRuYIJbT.zip",
-                  "md5": "7788d3b91a7de1b09ed94ecb624cf8af",
-                  "size": "192621612",
-                  "decompressed_size": "396597665"
+                  "url": "https://autopatchcn.juequling.com/pclauncher/nap_cn/audio_zh-cn_3.1.0_3.2.0_hdiff_wPoDwLWatDsnnRee.zip",
+                  "md5": "91e3dc68a7de0b3b089263dfc4e8a006",
+                  "size": "246338764",
+                  "decompressed_size": "504376759"
                 }
               ],
               "res_list_url": ""
             }
-          ]
+          ],
+          "required_client_version": "1.16.1.364"
         },
         "pre_download": {
-          "major": null,
-          "patches": [],
-          "required_client_version": ""
+          "major": {
+            "version": "3.3.0",
+            "game_pkgs": [
+              {
+                "url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20260928113325_SPKnQ9EwS8OtBuEd/VolumeZip/juequling_3.3.0_AS.zip.001",
+                "md5": "9C1AD1A4F02D4F78D5C8FEA0758287F7",
+                "size": "8262778880",
+                "decompressed_size": "18178113536"
+              }
+            ],
+            "audio_pkgs": [
+              {
+                "language": "zh-cn",
+                "url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20260928113325_SPKnQ9EwS8OtBuEd/audio_zip_Cn.zip",
+                "md5": "e594d3cc4abeb80ed3b0f75d7de35bab",
+                "size": "4525073074",
+                "decompressed_size": "9955160763"
+              }
+            ],
+            "res_list_url": "https://autopatchcn.juequling.com/package_download/op/client_app/download/20260928113325_SPKnQ9EwS8OtBuEd/SplitAudioZip"
+          },
+          "patches": [
+            {
+              "version": "3.2.0",
+              "game_pkgs": [
+                {
+                  "url": "https://autopatchcn.juequling.com/pclauncher/nap_cn/game_3.2.0_3.3.0_hdiff_qUhsqukqdshBLcZU.zip",
+                  "md5": "0f4d8486eeac1581d6239a9542a05b8c",
+                  "size": "6815937275",
+                  "decompressed_size": "14505032256"
+                }
+              ],
+              "audio_pkgs": [
+                {
+                  "language": "zh-cn",
+                  "url": "https://autopatchcn.juequling.com/pclauncher/nap_cn/audio_zh-cn_3.2.0_3.3.0_hdiff_IcHcEcXkJdMMUKyQ.zip",
+                  "md5": "701bd1185b43d0f944d6a64c23060286",
+                  "size": "311343599",
+                  "decompressed_size": "634597660"
+                }
+              ],
+              "res_list_url": ""
+            }
+          ],
+          "required_client_version": "1.16.1.364"
         }
       }
     ]
@@ -417,8 +487,8 @@ https://sg-beta-api.hoyoverse.com/downloader/sophon_chunk/api/getBuild
 | 字段 | 类型 | 内容 | 备注 |
 |------|------|------|------|
 | branch | str | 分支名称 | "main"或"predownload" |
-| package_id | str | 包ID | 从getGameBranches获取 |
-| password | str | 密码 | 从getGameBranches获取 |
+| package_id | str | 包ID | 从getGameBranches获取；branch=predownload 时用 pre_download 的 |
+| password | str | 密码 | 从getGameBranches获取；branch=predownload 时用 pre_download 的（与 main 不同） |
 | tag | str | 版本号 | 非必须，默认当前版本，若获取过去的版本branch需为main |
 | plat_app | str | 平台应用标识 | 非必须，如"ddxf5qt290cg" |
 
@@ -437,7 +507,7 @@ https://sg-beta-api.hoyoverse.com/downloader/sophon_chunk/api/getBuild
 | 字段 | 类型 | 内容 | 备注 |
 |------|------|------|------|
 | build_id | str | 构建ID |  |
-| tag | str | 版本标签 | 如"6.0.0" |
+| tag | str | 版本标签 | 如"7.2.0" |
 | manifests | arr | 清单信息数组 | 包含各类资源的分块信息 |
 
 `data`对象→`manifests`数组→对象：
@@ -508,44 +578,44 @@ https://sg-beta-api.hoyoverse.com/downloader/sophon_chunk/api/getBuild
   "retcode": 0,
   "message": "OK",
   "data": {
-    "build_id": "fRVqBXREJxgT",
-    "tag": "6.0.0",
+    "build_id": "asDgc67wRUeO",
+    "tag": "7.2.0",
     "manifests": [
       {
         "category_id": "10017",
         "category_name": "游戏资源-外网",
         "manifest": {
-          "id": "manifest_447a8efc62cc9c01_5b94c65f18a898c898ac1d015e141423",
-          "checksum": "5b94c65f18a898c898ac1d015e141423",
-          "compressed_size": "6291414",
-          "uncompressed_size": "11759785"
+          "id": "manifest_1422e4eb158006cf_06e75961ce537e3ffb0c1118f8a22325",
+          "checksum": "06e75961ce537e3ffb0c1118f8a22325",
+          "compressed_size": "9270626",
+          "uncompressed_size": "17305013"
         },
         "chunk_download": {
           "encryption": 0,
           "password": "",
           "compression": 1,
-          "url_prefix": "https://autopatchcn.yuanshen.com/client_app/sophon/chunks/cxgf44wie1a8/keNBn8xtnZIG",
+          "url_prefix": "https://autopatchcn.yuanshen.com/client_app/sophon/chunks/cxgf44wie1a8/asDgc67wRUeO",
           "url_suffix": ""
         },
         "manifest_download": {
           "encryption": 0,
           "password": "",
           "compression": 1,
-          "url_prefix": "https://autopatchcn.yuanshen.com/client_app/sophon/manifests/cxgf44wie1a8/keNBn8xtnZIG",
+          "url_prefix": "https://autopatchcn.yuanshen.com/client_app/sophon/manifests/cxgf44wie1a8/asDgc67wRUeO",
           "url_suffix": ""
         },
         "matching_field": "game",
         "stats": {
-          "compressed_size": "89392824348",
-          "uncompressed_size": "91705439345",
-          "file_count": "2298",
-          "chunk_count": "79218"
+          "compressed_size": "131897609120",
+          "uncompressed_size": "135833870380",
+          "file_count": "2795",
+          "chunk_count": "116948"
         },
         "deduplicated_stats": {
-          "compressed_size": "89294554661",
-          "uncompressed_size": "91572064024",
-          "file_count": "2298",
-          "chunk_count": "79107"
+          "compressed_size": "131758929182",
+          "uncompressed_size": "135624571571",
+          "file_count": "2795",
+          "chunk_count": "116773"
         }
       }
     ]
@@ -578,9 +648,11 @@ https://sg-downloader-api.hoyoverse.com/downloader/sophon_chunk/api/getPatchBuil
 | 字段 | 类型 | 内容 | 备注 |
 |------|------|------|------|
 | branch | str | 分支名称 | "predownload" |
-| package_id | str | 包ID | 从getGameBranches获取 |
-| password | str | 密码 | 从getGameBranches获取 |
+| package_id | str | 包ID | 从getGameBranches获取（用 pre_download 的） |
+| password | str | 密码 | 从getGameBranches获取（用 pre_download 的） |
 | plat_app | str | 平台应用标识 | 非必需 |
+
+**请求体：** JSON（`Content-Type: application/json`）；form 编码会返回 `-502`。
 
 **JSON返回：**
 
@@ -598,7 +670,7 @@ https://sg-downloader-api.hoyoverse.com/downloader/sophon_chunk/api/getPatchBuil
 |------|------|------|------|
 | build_id | str | 构建ID | 唯一标识该构建版本 |
 | patch_id | str | 补丁ID | 唯一标识该补丁版本 |
-| tag | str | 目标版本 | 如"2.3.0" |
+| tag | str | 目标版本 | 如"7.3.0" |
 | manifests | arr | 清单信息数组 | 包含各类资源的补丁分块信息 |
 
 `data`对象→`manifests`数组→对象：
@@ -628,7 +700,7 @@ https://sg-downloader-api.hoyoverse.com/downloader/sophon_chunk/api/getPatchBuil
 |------|------|------|------|
 | encryption | num | 加密类型 | 0表示未加密 |
 | password | str | 下载密码 | 补丁下载密码，通常为空 |
-| compression | num | 压缩类型 | 1表示启用压缩 |
+| compression | num | 压缩类型 | 0 表示不压缩（补丁对象为裸 HDIFF13）；1 表示 zstd |
 | url_prefix | str | URL前缀 | 补丁文件下载URL前缀 |
 | url_suffix | str | URL后缀 | 补丁文件下载URL后缀 |
 
@@ -652,7 +724,7 @@ https://sg-downloader-api.hoyoverse.com/downloader/sophon_chunk/api/getPatchBuil
 | file_count | str | 文件数量 | 补丁分块文件总数 |
 | chunk_count | str | 分块数量 | 补丁分块总数 |
 
-以绝区零`2.3.0`版本预下载为例，`tag`字段为`2.3.0`表示目标版本是`2.3.0`，当 `stats` 对象包含 `{version}` 字段时（如 `2.1.0`, `2.2.0`），表示从该版本升级到`2.3.0`，需要下载对应的补丁分块。当 `stats` 对象为空 `{}` 时，表示从`2.1.0`, `2.2.0`升级到`2.3.0`都无需下载此分块，只有本地无游戏资源，直接下载到`2.3.0`才需要下载此分块，此时可以直接用上个接口。
+以原神`7.3.0`版本预下载为例，`tag`字段为`7.3.0`表示目标版本是`7.3.0`。`stats` 是以**基线版本号**为键的对象，如 `7.2.0`、`7.1.0` 表示从该版本升级到`7.3.0`时需要下载的补丁分块。当某个分块的 `stats` 为空 `{}` 时，表示从这些基线版本升级都无需下载此分块，只有本地无游戏资源、直接下载到`7.3.0`时才需要，此时可以直接用 `getBuild?branch=predownload`。
 
 <details>
 <summary>查看示例</summary>
@@ -662,46 +734,46 @@ https://sg-downloader-api.hoyoverse.com/downloader/sophon_chunk/api/getPatchBuil
   "retcode": 0,
   "message": "OK",
   "data": {
-    "build_id": "vSW4X58H3qTt",
-    "patch_id": "bYijqL2uIVFZ",
-    "tag": "2.3.0",
+    "build_id": "hsre7Zh6GkS5",
+    "patch_id": "ukAf06wA16vM",
+    "tag": "7.3.0",
     "manifests": [
       {
-        "category_id": "10047",
+        "category_id": "10017",
         "category_name": "游戏资源-外网",
         "manifest": {
-          "id": "manifest_6c4ed0e7f0c3cb52_4944f82d38bef855da3c6516ef149c0d",
-          "checksum": "4944f82d38bef855da3c6516ef149c0d",
-          "compressed_size": "371602",
-          "uncompressed_size": "1491851"
+          "id": "manifest_b16d1fde4df86a6d_04ef0251d61034569271b6229bdaada1",
+          "checksum": "04ef0251d61034569271b6229bdaada1",
+          "compressed_size": "206932",
+          "uncompressed_size": "919033"
         },
         "diff_download": {
           "encryption": 0,
           "password": "",
-          "compression": 1,
-          "url_prefix": "https://autopatchcn.juequling.com/pclauncher/diffs/cxi9diu5aadc/2025-09-24/2.3.0/Se5W9E6sLXil/10047",
+          "compression": 0,
+          "url_prefix": "https://autopatchcn.yuanshen.com/client_app/sophon/diffs/cxgf44wie1a8/WHup5ewUfMuM/10017",
           "url_suffix": ""
         },
         "manifest_download": {
           "encryption": 0,
           "password": "",
           "compression": 1,
-          "url_prefix": "https://autopatchcn.juequling.com/pclauncher/manifests/cxi9diu5aadc/2025-09-24/2.3.0/Se5W9E6sLXil",
+          "url_prefix": "https://autopatchcn.yuanshen.com/client_app/sophon/manifests/cxgf44wie1a8/WHup5ewUfMuM",
           "url_suffix": ""
         },
         "matching_field": "game",
         "stats": {
-          "2.2.0": {
-            "compressed_size": "7220611294",
-            "uncompressed_size": "7220611294",
-            "file_count": "7716",
-            "chunk_count": "129"
+          "7.1.0": {
+            "compressed_size": "15495339827",
+            "uncompressed_size": "15495339827",
+            "file_count": "2871",
+            "chunk_count": "151"
           },
-          "2.1.0": {
-            "compressed_size": "8966922648",
-            "uncompressed_size": "8966922648",
-            "file_count": "7716",
-            "chunk_count": "159"
+          "7.2.0": {
+            "compressed_size": "10502123443",
+            "uncompressed_size": "10502123443",
+            "file_count": "2871",
+            "chunk_count": "96"
           }
         }
       }
@@ -710,3 +782,5 @@ https://sg-downloader-api.hoyoverse.com/downloader/sophon_chunk/api/getPatchBuil
 }
 ```
 </details>
+
+注意：示例中 `patch_id` 是 `ukAf06wA16vM`，而 CDN 路径段是 `WHup5ewUfMuM`，两者并不相等——不能把 `url_prefix` 里的路径段当成响应的 `patch_id`。
