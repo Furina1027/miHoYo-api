@@ -225,11 +225,6 @@ update_out/
 - `getPatchBuild` 用 JSON 请求体，form 编码会返回 `-502`
 - 预下载的 `password` 与 `main` 分支不同
 
-## 已知限制
-
-- 加密 depot（`encryption=1`）的 `password` 解密算法未知
-- `SophonChunk` 6 号字段 `unknown` 语义未知
-
 ## 许可
 
 MIT，见仓库根目录 [LICENSE](../LICENSE)。
